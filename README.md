@@ -55,6 +55,5 @@ I tinkered with many things and rushed some stuff, so the result is not perfect
 - 21/12/2024 - 31/12/2024 : ~10h
 - 01/01/2025 - 31/01/2025 : ~25h
 
-# Dumping stuff for futur project (card game maybe ??)
-- Not made with Godot, but maybe some tricks to learn : https://github.com/simeydotme/pokemon-cards-css
-- Balatro card effect in Godot 4 : https://www.youtube.com/watch?v=Alwy-TH0WzE
+# Dumping stuff for other project
+- [Box3D](https://github.com/Stink-O/box3d-godot) Continuous collision engine ported to godot
