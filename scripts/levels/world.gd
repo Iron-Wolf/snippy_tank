@@ -197,8 +197,18 @@ func _on_player_killed(killer_id: int, killed_id: int) -> void:
 		_reload_level()
 
 func _change_map() -> void:
-	# increase lvl id without exceeding the max number of lvl
-	GameState.current_lvl_id = 1 + (GameState.current_lvl_id % GameState.MAX_LVL)
+	if GameState.random_levels:
+		# random lvl, but never the same one twice in a row
+		if GameState.current_lvl_id == 0:
+			GameState.current_lvl_id = randi_range(1, GameState.MAX_LVL)
+		else:
+			var next_id: int = randi_range(1, GameState.MAX_LVL - 1)
+			if next_id >= GameState.current_lvl_id:
+				next_id += 1
+			GameState.current_lvl_id = next_id
+	else:
+		# increase lvl id without exceeding the max number of lvl
+		GameState.current_lvl_id = 1 + (GameState.current_lvl_id % GameState.MAX_LVL)
 	# cleanup current level
 	for child in %Map.get_children():
 		%Map.remove_child(child)

@@ -148,6 +148,73 @@ layout_mode = 2
 text = "0s"
 horizontal_alignment = 2
 
+[node name="Label3" type="Label" parent="TabContainer/Gameplay/MarginContainer/GridContainer"]
+layout_mode = 2
+text = "Random levels"
+
+[node name="RandomLevels" type="Button" parent="TabContainer/Gameplay/MarginContainer/GridContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+size_flags_horizontal = 10
+toggle_mode = true
+text = "OFF"
+tooltip_text = "ON: the next level is picked randomly.
+OFF: the levels are played in order (1, 2, 3...)."
+
+[node name="Label4" type="Label" parent="TabContainer/Gameplay/MarginContainer/GridContainer"]
+layout_mode = 2
+text = "Rounds per level"
+
+[node name="HBoxRoundsByLevel" type="HBoxContainer" parent="TabContainer/Gameplay/MarginContainer/GridContainer"]
+layout_mode = 2
+size_flags_horizontal = 10
+theme_override_constants/separation = 20
+
+[node name="RoundsByLevel" type="HSlider" parent="TabContainer/Gameplay/MarginContainer/GridContainer/HBoxRoundsByLevel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 50)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Number of rounds played on a level before switching to the next one."
+min_value = 1.0
+max_value = 10.0
+value = 3.0
+
+[node name="RoundsByLevelValue" type="Label" parent="TabContainer/Gameplay/MarginContainer/GridContainer/HBoxRoundsByLevel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "3"
+horizontal_alignment = 2
+
+[node name="Label5" type="Label" parent="TabContainer/Gameplay/MarginContainer/GridContainer"]
+layout_mode = 2
+text = "Power up delay"
+
+[node name="HBoxPowerUp" type="HBoxContainer" parent="TabContainer/Gameplay/MarginContainer/GridContainer"]
+layout_mode = 2
+size_flags_horizontal = 10
+theme_override_constants/separation = 20
+
+[node name="PowerUpTimer" type="HSlider" parent="TabContainer/Gameplay/MarginContainer/GridContainer/HBoxPowerUp"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 50)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Time (in seconds) before a power up appears on the map.
+Lower = more power ups."
+min_value = 1.0
+max_value = 30.0
+value = 30.0
+
+[node name="PowerUpTimerValue" type="Label" parent="TabContainer/Gameplay/MarginContainer/GridContainer/HBoxPowerUp"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "30s"
+horizontal_alignment = 2
+
 [node name="Controls" type="Control" parent="TabContainer" unique_id=1393570412]
 visible = false
 layout_mode = 2

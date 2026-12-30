@@ -11,6 +11,8 @@ var max_round_by_level: int = 3
 var timer_power_up: int = 30
 # activate the "storm light" effect in level
 var lightning: bool = true
+# pick the next level randomly (instead of by id)
+var random_levels: bool = false
 
 # === INTERNAL VARIABLES ===
 # track player's info between levels

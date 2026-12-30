@@ -6,6 +6,11 @@ extends Control
 @onready var control:OptionButton = get_node("%Control")
 @onready var shot_cooldown:HSlider = get_node("%ShotCooldown")
 @onready var shot_cooldown_value:Label = get_node("%ShotCooldownValue")
+@onready var random_levels:Button = get_node("%RandomLevels")
+@onready var rounds_by_level:HSlider = get_node("%RoundsByLevel")
+@onready var rounds_by_level_value:Label = get_node("%RoundsByLevelValue")
+@onready var power_up_timer:HSlider = get_node("%PowerUpTimer")
+@onready var power_up_timer_value:Label = get_node("%PowerUpTimerValue")
 @onready var master_volume:HSlider = get_node("%MasterVolume")
 @onready var master_volume_value:Label = get_node("%MasterVolumeValue")
 @onready var description:Label = get_node("%Description")
@@ -100,6 +105,24 @@ func _ready() -> void:
 	shot_cooldown.value_changed.connect(func(value: float):
 		PlayerState.shoot_timer = value if value != 0 else 0.01
 		shot_cooldown_value.text = "%.2fs" % value)
+	
+	random_levels.button_pressed = GameState.random_levels
+	_style_toggle(random_levels, GameState.random_levels)
+	random_levels.toggled.connect(func(on: bool):
+		GameState.random_levels = on
+		_style_toggle(random_levels, on))
+	
+	rounds_by_level.value = GameState.max_round_by_level
+	rounds_by_level_value.text = str(GameState.max_round_by_level)
+	rounds_by_level.value_changed.connect(func(value: float):
+		GameState.max_round_by_level = int(value)
+		rounds_by_level_value.text = str(int(value)))
+	
+	power_up_timer.value = GameState.timer_power_up
+	power_up_timer_value.text = "%ss" % GameState.timer_power_up
+	power_up_timer.value_changed.connect(func(value: float):
+		GameState.timer_power_up = int(value)
+		power_up_timer_value.text = "%ss" % int(value))
 	#endregion
 	
 	#region AUDIO
@@ -120,6 +143,18 @@ func _ready() -> void:
 		_update_back_neighbor.call_deferred())
 	back_btn.grab_focus() # temporary, in case the tab is not ready yet
 	_focus_current_tab()
+
+## ON/OFF button: green when ON, white (theme) when OFF
+func _style_toggle(b: Button, on: bool) -> void:
+	b.text = "ON" if on else "OFF"
+	for style in ["normal", "hover", "pressed", "hover_pressed"]:
+		if on:
+			var sb: StyleBoxFlat = StyleBoxFlat.new()
+			sb.bg_color = Color(0.3, 0.8, 0.35)
+			sb.set_corner_radius_all(20)
+			b.add_theme_stylebox_override(style, sb)
+		else:
+			b.remove_theme_stylebox_override(style)
 
 func _close() -> void:
 	if _remap_button != null or not visible:

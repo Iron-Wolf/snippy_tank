@@ -35,7 +35,12 @@ func press_focused_with_gamepad(viewport: Viewport, event: InputEvent) -> bool:
 		return true
 	if gui is Button:
 		viewport.set_input_as_handled()
-		if not gui.disabled:
+		if gui.disabled:
+			return true
+		if gui.toggle_mode:
+			# "pressed" signal alone doesn't change the ON/OFF state
+			gui.button_pressed = not gui.button_pressed
+		else:
 			gui.pressed.emit()
 		return true
 	return false
