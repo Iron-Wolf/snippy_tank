@@ -35,6 +35,8 @@ var main_audio_playback: float = -1
 func reset_state() -> void:
 	current_round = 0
 	current_lvl_id = 0
+	# remove old players (if the player number was reduced)
+	p_infos.clear()
 	for k in range(1, player_number+1):
 		var pi: PlayerInfo = PlayerInfo.new()
 		match k:
