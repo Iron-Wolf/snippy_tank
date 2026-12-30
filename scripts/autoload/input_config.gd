@@ -40,8 +40,20 @@ var has_saved_config: bool = false
 var first_setup_shown: bool = false
 
 func _ready() -> void:
+	_add_ui_joypad_buttons()
 	_load()
 	apply_all()
+
+## Godot doesn't map the gamepad A / B buttons to "ui_accept" / "ui_cancel"
+## by default. Add them, so every menu works natively with a gamepad
+## (press buttons, open OptionButton lists, close popups with B...)
+func _add_ui_joypad_buttons() -> void:
+	for pair in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var ev: InputEventJoypadButton = InputEventJoypadButton.new()
+		ev.device = -1 # all devices
+		ev.button_index = pair[1]
+		if not InputMap.action_has_event(pair[0], ev):
+			InputMap.action_add_event(pair[0], ev)
 
 #region defaults
 func _key(code: Key) -> Dictionary:

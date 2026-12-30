@@ -37,12 +37,8 @@ func _ready() -> void:
 		InputConfig.first_setup_shown = true
 		on_settings_pressed("Controls")
 
-func _input(_event: InputEvent) -> void:
-	# trigger GamePad action on Button
-	if Input.is_action_just_pressed("p_btn0"):
-		var gui: Button = get_viewport().gui_get_focus_owner() as Button
-		if gui != null:
-			gui.pressed.emit()
+func _input(event: InputEvent) -> void:
+	Utils.press_focused_with_gamepad(get_viewport(), event)
 
 func _process(_delta: float) -> void:
 	soon_tm.scale += clock_sign * Vector2(clock_size, clock_size)
@@ -75,8 +71,10 @@ func on_settings_pressed(tab: String = "") -> void:
 	p.transparent = true
 	p.visible = true
 	s.connect("hidden", func():
-		# kill popup containing the scene, when she is exited
-		p.queue_free())
+		# close the popup containing the scene, when she is exited
+		# (this calls "popup_hide" above: free + focus restored)
+		if p.visible:
+			p.hide())
 	p.add_child(s)
 	add_child(p)
 

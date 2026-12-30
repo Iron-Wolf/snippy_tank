@@ -1,15 +1,35 @@
 extends Control
 
-@onready var winning_score:SpinBox = get_node("%WinningScore")
+@onready var winning_score:HSlider = get_node("%WinningScore")
+@onready var winning_score_value:Label = get_node("%WinningScoreValue")
 @onready var player_count:OptionButton = get_node("%PlayerCount")
 @onready var control:OptionButton = get_node("%Control")
-@onready var shot_cooldown:SpinBox = get_node("%ShotCooldown")
+@onready var shot_cooldown:HSlider = get_node("%ShotCooldown")
+@onready var shot_cooldown_value:Label = get_node("%ShotCooldownValue")
+@onready var master_volume:HSlider = get_node("%MasterVolume")
+@onready var master_volume_value:Label = get_node("%MasterVolumeValue")
+@onready var description:Label = get_node("%Description")
 @onready var back_btn:Button = get_node("%BackBtn")
 @onready var tab_container: TabContainer = get_node("TabContainer")
 @onready var controls_list: VBoxContainer = get_node("%ControlsList")
 
 ## name of the tab to display when opened (set it before "add_child")
 var initial_tab: String = ""
+
+## displayed at the bottom (tooltips are only visible with a mouse)
+const DEFAULT_HELP: String = \
+	"D-Pad / Stick: move   A / Enter: select   B / Esc: back   LB / RB: change tab" + \
+	"   Right stick: scroll"
+const SCROLL_SPEED: float = 1500 # pixels / sec, with the stick fully tilted
+const SCROLL_DEADZONE: float = 0.3
+var SCHEME_HELP = {
+	PlayerState.Scheme.SIMPLE: "SIMPLE: the tank goes where the left stick points " + \
+		"(it turns by itself). The right stick aims the barrel. Best for new players.",
+	PlayerState.Scheme.ARCADE: "ARCADE: drive it like a car. Left stick up = accelerate, " + \
+		"down = brake / reverse, left / right = steer. The right stick aims the barrel.",
+	PlayerState.Scheme.EXPERT: "EXPERT: real tank tracks. Left stick up / down = left track, " + \
+		"right stick up / down = right track. The barrel is locked forward.",
+}
 
 #region controls remapping
 const CONTROLS_FONT_SIZE: int = 30
@@ -37,21 +57,20 @@ var _remap_ignore_until: int = 0
 #endregion
 
 func _ready() -> void:
-	back_btn.grab_focus()
-	
 	#region CONTROLS
 	_build_controls()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	if initial_tab != "" and tab_container.has_node(initial_tab):
 		tab_container.current_tab = tab_container.get_tab_idx_from_control(
 			tab_container.get_node(initial_tab))
-		_focus_first(tab_container.get_current_tab_control())
 	#endregion
 	
 	#region GENERAL
 	winning_score.value = GameState.winning_score
-	winning_score.value_changed.connect(func(value: int):
-		GameState.winning_score = value)
+	winning_score_value.text = str(GameState.winning_score)
+	winning_score.value_changed.connect(func(value: float):
+		GameState.winning_score = int(value)
+		winning_score_value.text = str(int(value)))
 	
 	for i in range(1, GameState.MAX_PLAYER+1):
 		player_count.add_item(str(i))
@@ -63,53 +82,105 @@ func _ready() -> void:
 	
 	#region GAMEPLAY
 	for ctrl_scheme in PlayerState.Scheme:
-		control.add_item(ctrl_scheme)
+		control.add_item(ctrl_scheme.capitalize())
+		control.set_item_tooltip(control.item_count - 1, 
+			SCHEME_HELP[PlayerState.Scheme[ctrl_scheme]])
 	control.select(PlayerState.control_scheme)
+	control.tooltip_text = SCHEME_HELP[PlayerState.control_scheme]
 	control.item_selected.connect(func(index: int):
-		PlayerState.control_scheme = index as PlayerState.Scheme)
+		PlayerState.control_scheme = index as PlayerState.Scheme
+		control.tooltip_text = SCHEME_HELP[index]
+		description.text = control.tooltip_text)
+	# explain the highlighted scheme, while browsing the list with a gamepad
+	control.get_popup().id_focused.connect(func(id: int):
+		description.text = SCHEME_HELP.get(id, DEFAULT_HELP))
 	
 	shot_cooldown.value = PlayerState.shoot_timer
-	shot_cooldown.value_changed.connect(func(value: int):
-		PlayerState.shoot_timer = float(value) if value != 0 else 0.01)
+	shot_cooldown_value.text = "%.2fs" % PlayerState.shoot_timer
+	shot_cooldown.value_changed.connect(func(value: float):
+		PlayerState.shoot_timer = value if value != 0 else 0.01
+		shot_cooldown_value.text = "%.2fs" % value)
 	#endregion
 	
 	#region AUDIO
-	
+	master_volume.value = GameState.master_volume * 100
+	master_volume_value.text = "%s%%" % int(master_volume.value)
+	master_volume.value_changed.connect(func(value: float):
+		GameState.set_master_volume(value / 100)
+		master_volume_value.text = "%s%%" % int(value))
 	#endregion
 	
-	back_btn.pressed.connect(func():
-		if _remap_button != null:
-			return
-		# also mark the controls as "configured" (no auto-open next launch)
-		InputConfig.save()
-		GameState.reset_state()
-		hide())
+	back_btn.pressed.connect(_close)
+	# Back can't lose the focus by going left / right / down
+	back_btn.focus_neighbor_left = NodePath(".")
+	back_btn.focus_neighbor_right = NodePath(".")
+	back_btn.focus_neighbor_bottom = NodePath(".")
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
+	tab_container.tab_changed.connect(func(_tab: int):
+		_update_back_neighbor.call_deferred())
+	back_btn.grab_focus() # temporary, in case the tab is not ready yet
+	_focus_current_tab()
 
-# NOTE : force input for gamepad because it's broken (keyboard is fine...)
+func _close() -> void:
+	if _remap_button != null or not visible:
+		return
+	# also mark the controls as "configured" (no auto-open next launch)
+	InputConfig.save()
+	GameState.reset_state()
+	hide()
+
 func _input(event: InputEvent) -> void:
 	if _remap_button != null:
 		# waiting for a new binding: catch everything
 		get_viewport().set_input_as_handled()
 		_capture_remap(event)
 		return
+	if not is_visible_in_tree():
+		return
+	# "B" on gamepad or "Esc" on keyboard: go back
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_close()
+		return
 	# switch tab with LB / RB
 	if event is InputEventJoypadButton and event.pressed and \
 		(event.button_index == JOY_BUTTON_LEFT_SHOULDER or \
 		event.button_index == JOY_BUTTON_RIGHT_SHOULDER):
 		var step: int = 1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1
+		get_viewport().set_input_as_handled()
 		tab_container.current_tab = wrapi(
 			tab_container.current_tab + step, 0, tab_container.get_tab_count())
-		_focus_first(tab_container.get_current_tab_control())
+		_focus_current_tab()
+		return
+	# don't trigger the focused button with the press used to remap
+	if event.is_action_pressed("ui_accept") and Time.get_ticks_msec() < _remap_ignore_until:
 		get_viewport().set_input_as_handled()
 		return
-	# trigger GamePad action on Button
-	# (use the event, not "Input", to trigger only once per press)
-	if event.is_action_pressed("p_btn0") and Time.get_ticks_msec() >= _remap_ignore_until:
-		var gui = get_viewport().gui_get_focus_owner()
-		if gui != null and gui is Button:
-			gui.pressed.emit()
-			# don't let the GUI press the button a second time ("ui_accept")
-			get_viewport().set_input_as_handled()
+	Utils.press_focused_with_gamepad(get_viewport(), event)
+
+## show the help of the focused element (tooltips need a mouse)
+var _focused_slider: Range = null
+func _on_focus_changed(node: Control) -> void:
+	if node == null or not is_ancestor_of(node):
+		return
+	# sliders have no focus box on every Godot version: tint them
+	if is_instance_valid(_focused_slider):
+		_focused_slider.modulate = Color.WHITE
+	_focused_slider = node as Range
+	if _focused_slider != null:
+		_focused_slider.modulate = Color(1, 0.85, 0)
+	description.text = node.tooltip_text if node.tooltip_text != "" else DEFAULT_HELP
+
+## "up" from Back goes to the last element of the current tab
+func _update_back_neighbor() -> void:
+	var focusables: Array[Control] = []
+	_find_all_focusable(tab_container.get_current_tab_control(), focusables)
+	if focusables.is_empty():
+		back_btn.focus_neighbor_top = NodePath("")
+		return
+	var last: Control = focusables.back()
+	back_btn.focus_neighbor_top = back_btn.get_path_to(last)
+	last.focus_neighbor_bottom = last.get_path_to(back_btn)
 
 func _process(delta: float) -> void:
 	# live test: highlight the actions currently pressed
@@ -123,6 +194,32 @@ func _process(delta: float) -> void:
 			_end_remap()
 		else:
 			_remap_button.text = "Press... (%s)" % ceili(_remap_time_left)
+	else:
+		_scroll_with_right_stick(delta)
+
+## scroll the current tab (if it can scroll) with the right stick of any gamepad
+func _scroll_with_right_stick(delta: float) -> void:
+	var axis: float = 0
+	for device in Input.get_connected_joypads():
+		var v: float = Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y)
+		if abs(v) > abs(axis):
+			axis = v
+	if abs(axis) < SCROLL_DEADZONE:
+		return
+	var scroll: ScrollContainer = _find_scroll(tab_container.get_current_tab_control())
+	if scroll != null:
+		scroll.scroll_vertical += int(axis * SCROLL_SPEED * delta)
+
+func _find_scroll(node: Node) -> ScrollContainer:
+	if node == null:
+		return null
+	for child in node.get_children():
+		if child is ScrollContainer:
+			return child
+		var found: ScrollContainer = _find_scroll(child)
+		if found != null:
+			return found
+	return null
 
 func _exit_tree() -> void:
 	if _remap_button != null:
@@ -148,6 +245,8 @@ func _build_controls() -> void:
 	for id in range(1, GameState.player_number + 1):
 		_build_player_controls(id)
 	_refresh_controls()
+	if is_node_ready():
+		_update_back_neighbor.call_deferred()
 
 func _build_player_controls(id: int) -> void:
 	var color: Color = [GameState.COLOR_1, GameState.COLOR_2,
@@ -180,6 +279,7 @@ func _build_player_controls(id: int) -> void:
 		_refresh_controls())
 	var reset_btn: Button = _new_button(header)
 	reset_btn.text = "Reset"
+	reset_btn.tooltip_text = "Restore the default controls of P%s" % id
 	reset_btn.pressed.connect(func():
 		InputConfig.reset_player(id)
 		_refresh_controls())
@@ -231,6 +331,9 @@ func _new_button(parent: Control) -> Button:
 func _new_remap_button(parent: Control, id: int, action: String, kind: String) -> Button:
 	var b: Button = _new_button(parent)
 	b.custom_minimum_size.x = 260
+	b.tooltip_text = "P%s - %s (%s): press A / Enter, then the new key or button.\n" % \
+		[id, ACTION_NAMES[action], kind] + \
+		"Wait 5 seconds (or Esc) to cancel."
 	b.pressed.connect(func(): _start_remap(b, id, action, kind))
 	return b
 
@@ -302,21 +405,36 @@ func _set_ui_cancel_enabled(enabled: bool) -> void:
 		_ui_cancel_events = InputMap.action_get_events("ui_cancel")
 		InputMap.action_erase_events("ui_cancel")
 
+## after a tab change: the new tab is only visible on the next frame,
+## and "grab_focus" does nothing on a hidden Control (= focus lost)
+func _focus_current_tab() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_focus_first(tab_container.get_current_tab_control())
+	_update_back_neighbor()
+
 ## give the focus to the first focusable Button (for keyboard/gamepad users)
 func _focus_first(node: Node) -> void:
 	var target: Control = _find_focusable(node)
-	if target != null:
+	if target != null and target.is_visible_in_tree():
 		target.grab_focus()
 	else:
 		back_btn.grab_focus()
 
 func _find_focusable(node: Node) -> Control:
+	var all: Array[Control] = []
+	_find_all_focusable(node, all)
+	return null if all.is_empty() else all[0]
+
+func _find_all_focusable(node: Node, result: Array[Control]) -> void:
+	if node == null:
+		return
 	for child in node.get_children():
-		if child is Control and child.is_visible_in_tree():
-			if child is Button and child.focus_mode == Control.FOCUS_ALL:
-				return child
-			var found: Control = _find_focusable(child)
-			if found != null:
-				return found
-	return null
+		if child is Control and child.visible:
+			if (child is BaseButton or child is Range) and \
+				child.focus_mode == Control.FOCUS_ALL and \
+				not (child is BaseButton and child.disabled):
+				result.push_back(child)
+			_find_all_focusable(child, result)
 #endregion

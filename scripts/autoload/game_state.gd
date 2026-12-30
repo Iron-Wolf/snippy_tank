@@ -30,8 +30,30 @@ var in_game_scene: bool = true
 const MAX_PLAYER: int = 4
 # keep track of the main screen audio playback position
 var main_audio_playback: float = -1
+# global volume, from 0.0 (mute) to 1.0 (saved locally, also on Web)
+var master_volume: float = 1.0
+const SETTINGS_PATH: String = "user://settings.cfg"
 
 # === OTHER ===
+func _ready() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) == OK:
+		master_volume = clampf(float(cfg.get_value("audio", "master_volume", 1.0)), 0, 1)
+	_apply_master_volume()
+
+func set_master_volume(value: float) -> void:
+	master_volume = clampf(value, 0, 1)
+	_apply_master_volume()
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(SETTINGS_PATH) # keep other values (if any)
+	cfg.set_value("audio", "master_volume", master_volume)
+	cfg.save(SETTINGS_PATH)
+
+func _apply_master_volume() -> void:
+	var bus: int = AudioServer.get_bus_index("Master")
+	AudioServer.set_bus_volume_db(bus, maxf(linear_to_db(master_volume), -80))
+	AudioServer.set_bus_mute(bus, master_volume <= 0)
+
 func reset_state() -> void:
 	current_round = 0
 	current_lvl_id = 0
