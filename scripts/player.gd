@@ -437,7 +437,7 @@ func shoot_triggered() -> void:
 		spw_tracks.add_child(bc)  
 	
 	fight_started.emit()
-	Input.start_joy_vibration(player_id-1, 0.3, 0, 0.1) # weak vibration  
+	Input.start_joy_vibration(InputConfig.get_joy_device(player_id), 0.3, 0, 0.1) # weak vibration  
 	$ShootAudio.play(0.4)
 	%ShootSmoke.emitting = true
 	velocity -= Vector2(KNOCKBACK_ON_SHOOT, 0) \

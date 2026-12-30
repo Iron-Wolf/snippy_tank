@@ -28,6 +28,7 @@ buses/default_bus_layout="uid://b0ajmxqq2t8j6"
 GameState="*res://scripts/autoload/game_state.gd"
 PlayerState="*res://scripts/autoload/player_state.gd"
 Utils="*res://scripts/autoload/utils.gd"
+InputConfig="*res://scripts/autoload/input_config.gd"
 
 [display]
 

@@ -29,13 +29,16 @@ func _ready() -> void:
 	control_btn.pressed.connect(on_control_pressed)
 	settings_btn.pressed.connect(on_settings_pressed)
 	exit_btn.pressed.connect(on_exit_pressed)
+	# "quit" does nothing in a browser (Itch.io)
+	exit_btn.visible = not OS.has_feature("web")
+	
+	# first launch (nothing saved in the browser/computer): ask for the controls
+	if not InputConfig.has_saved_config and not InputConfig.first_setup_shown:
+		InputConfig.first_setup_shown = true
+		on_settings_pressed("Controls")
 
-func _input(_event: InputEvent) -> void:
-	# trigger GamePad action on Button
-	if Input.is_action_just_pressed("p_btn0"):
-		var gui: Button = get_viewport().gui_get_focus_owner()
-		if gui != null:
-			gui.pressed.emit()
+func _input(event: InputEvent) -> void:
+	Utils.press_focused_with_gamepad(get_viewport(), event)
 
 func _process(_delta: float) -> void:
 	soon_tm.scale += clock_sign * Vector2(clock_size, clock_size)
@@ -50,19 +53,28 @@ func on_control_pressed():
 	GameState.main_audio_playback = %BackGroundAudio.get_playback_position()
 	get_tree().change_scene_to_file("res://scenes/levels/user_control.tscn")
 
-func on_settings_pressed() -> void:
+func on_settings_pressed(tab: String = "") -> void:
 	# Kind of a hack. I cannot use the Godot designer, 
 	# when the root node is a Popup :/
 	# So, I create a Popup here add put the scene inside.
 	var s = settings_ps.instantiate()
+	s.initial_tab = tab
 	var p = Popup.new()
+	# also kill the popup when closed with "ui_cancel" or a click outside
+	p.popup_hide.connect(func():
+		InputConfig.save() # mark the controls as "configured"
+		GameState.reset_state() # apply the player number
+		p.queue_free()
+		settings_btn.grab_focus())
 	p.initial_position = Window.WINDOW_INITIAL_POSITION_CENTER_MAIN_WINDOW_SCREEN
 	p.size = Vector2i(s.size.x, s.size.y)
 	p.transparent = true
 	p.visible = true
 	s.connect("hidden", func():
-		# kill popup containing the scene, when she is exited
-		p.queue_free())
+		# close the popup containing the scene, when she is exited
+		# (this calls "popup_hide" above: free + focus restored)
+		if p.visible:
+			p.hide())
 	p.add_child(s)
 	add_child(p)
 

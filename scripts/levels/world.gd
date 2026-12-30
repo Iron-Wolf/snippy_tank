@@ -69,6 +69,7 @@ func _ready() -> void:
 	
 	_respawn_banner()
 	_change_map()
+	add_child(PauseMenu.new())
 
 func _process(_delta: float) -> void:
 	if GameState.lightning and _is_lightning_active:
@@ -196,8 +197,18 @@ func _on_player_killed(killer_id: int, killed_id: int) -> void:
 		_reload_level()
 
 func _change_map() -> void:
-	# increase lvl id without exceeding the max number of lvl
-	GameState.current_lvl_id = 1 + (GameState.current_lvl_id % GameState.MAX_LVL)
+	if GameState.random_levels:
+		# random lvl, but never the same one twice in a row
+		if GameState.current_lvl_id == 0:
+			GameState.current_lvl_id = randi_range(1, GameState.MAX_LVL)
+		else:
+			var next_id: int = randi_range(1, GameState.MAX_LVL - 1)
+			if next_id >= GameState.current_lvl_id:
+				next_id += 1
+			GameState.current_lvl_id = next_id
+	else:
+		# increase lvl id without exceeding the max number of lvl
+		GameState.current_lvl_id = 1 + (GameState.current_lvl_id % GameState.MAX_LVL)
 	# cleanup current level
 	for child in %Map.get_children():
 		%Map.remove_child(child)
@@ -225,7 +236,8 @@ func _change_map() -> void:
 
 func _reload_level() -> void:
 	# wait before reloading/changing the scene
-	await get_tree().create_timer(1).timeout
+	# "false": the timer is stopped while the game is paused
+	await get_tree().create_timer(1, false).timeout
 	GameState.current_round += 1
 	
 	var winner_count: int = GameState.p_infos.values() \
